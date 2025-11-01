@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Walmart AR Navigation - Sparkathon Demo</title>
+    
+    <!-- AR.js library for browser-based AR -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/aframe/1.4.0/aframe.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ar.js/2.2.2/aframe-ar.min.js"></script>
+    
+    <style>
+        /* Reset and base styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #0071ce, #004c91);
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        /* Welcome screen styles */
+        .welcome-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0071ce, #004c91);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            color: white;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .walmart-logo {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #ffc220;
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            margin-bottom: 30px;
+            opacity: 0.9;
+        }
+        
+        .start-ar-btn {
+            background: #ffc220;
+            color: #004c91;
+            border: none;
+            padding: 18px 40px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 25px rgba(255, 194, 32, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .start-ar-btn:hover {
+            background: #ffcd47;
+            transform: translateY(-2px);
+            box-shadow: 0 12px 35px rgba(255, 194, 32, 0.4);
+        }
+        
+        .demo-info {
+            margin-top: 30px;
+            font-size: 0.9rem;
+            opacity: 0.7;
+            max-width: 300px;
+            line-height: 1.4;
+        }
+        
+        /* AR Scene styles */
+        .ar-scene {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        /* AR UI Overlay */
+        .ar-ui-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 100;
+            pointer-events: none;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+        
+        /* Top status bar */
+        .status-bar {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 20px;
+            border-radius: 25px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        /* Navigation instructions */
+        .nav-instructions {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 113, 206, 0.9);
+            padding: 15px 25px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            border: 2px solid #ffc220;
+            text-align: center;
+            min-width: 280px;
+        }
+        
+        .destination {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #ffc220;
+            margin-bottom: 5px;
+        }
+        
+        .instruction {
+            font-size: 1rem;
+            margin-bottom: 10px;
+        }
+        
+        .distance {
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+        
+        /* Exit button */
+        .exit-ar-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 0, 0, 0.8);
+            color: white;
+            border: none;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            font-size: 1.5rem;
+            cursor: pointer;
+            pointer-events: all;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        /* Loading animation */
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            text-align: center;
+        }
+        
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #ffc220;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Pulse animation for arrows */
+        @keyframes pulse {
+            0% { opacity: 0.6; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.1); }
+            100% { opacity: 0.6; transform: scale(1); }
+        }
+        
+        /* Hide A-Frame inspector button */
+        .a-enter-vr {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- Welcome Screen -->
+    <div class="welcome-screen" id="welcomeScreen">
+        <div class="walmart-logo">⭐ WALMART</div>
+        <div class="subtitle">AR Store Navigation</div>
+        <button class="start-ar-btn" onclick="startAR()">
+            📱 Start AR Navigation
+        </button>
+        <div class="demo-info">
+            Point your camera around the room to see AR navigation arrows and store directions in action!
+        </div>
+    </div>
+    
+    <!-- AR Scene -->
+    <div class="ar-scene" id="arScene">
+        <!-- A-Frame AR Scene -->
+        <a-scene 
+            vr-mode-ui="enabled: false" 
+            arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono_and_matrix; matrixCodeType: 3x3;"
+            renderer="logarithmicDepthBuffer: true; precision: medium;"
+            embedded
+            style="width: 100%; height: 100%;">
+            
+            <!-- Assets -->
+            <a-assets>
+                <!-- Arrow geometry -->
+                <a-mixin id="arrow-mixin" 
+                         geometry="primitive: cone; radiusBottom: 0.3; radiusTop: 0; height: 1; segmentsRadial: 8"
+                         material="color: #ffc220; metalness: 0.1; roughness: 0.3"
+                         animation="property: rotation; to: 0 360 0; loop: true; dur: 4000">
+                </a-mixin>
+            </a-assets>
+            
+            <!-- Camera -->
+            <a-camera 
+                id="arCamera"
+                gps-camera 
+                rotation-reader
+                look-controls-enabled="false"
+                arjs-look-controls="smoothingFactor: 0.1">
+            </a-camera>
+            
+            <!-- Lighting -->
+            <a-light type="ambient" color="#404040" intensity="0.5"></a-light>
+            <a-light type="directional" position="1 1 1" color="#ffffff" intensity="0.8"></a-light>
+            
+            <!-- AR Navigation Elements -->
+            <!-- Main directional arrow -->
+            <a-entity 
+                id="mainArrow"
+                mixin="arrow-mixin"
+                position="0 0 -3"
+                rotation="0 0 0"
+                scale="1 1 1"
+                animation="property: position; to: 0 0.5 -3; dir: alternate; dur: 2000; loop: true; easing: easeInOutQuad">
+            </a-entity>
+            
+            <!-- Secondary arrow (for turns) -->
+            <a-entity 
+                id="turnArrow"
+                mixin="arrow-mixin"
+                position="2 0 -4"
+                rotation="0 -45 0"
+                scale="0.7 0.7 0.7"
+                visible="false"
+                animation="property: rotation; to: 0 315 0; dir: alternate; dur: 3000; loop: true">
+            </a-entity>
+            
+            <!-- Distance marker -->
+            <a-entity 
+                id="distanceMarker"
+                geometry="primitive: cylinder; radius: 0.1; height: 2"
+                material="color: #00ff00; opacity: 0.7"
+                position="-2 0 -5"
+                animation="property: material.opacity; to: 0.3; dir: alternate; dur: 1500; loop: true">
+            </a-entity>
+            
+            <!-- Virtual destination marker -->
+            <a-entity 
+                id="destination"
+                geometry="primitive: box; width: 1; height: 2; depth: 0.1"
+                material="color: #0071ce; opacity: 0.8"
+                position="0 1 -8"
+                text="value: AISLE 5\nSNACKS; color: white; align: center; width: 8"
+                animation="property: rotation; to: 0 360 0; loop: true; dur: 8000">
+            </a-entity>
+            
+            <!-- Floor navigation line -->
+            <a-entity 
+                id="navLine"
+                geometry="primitive: box; width: 0.2; height: 0.05; depth: 10"
+                material="color: #ffc220; opacity: 0.8"
+                position="0 -1 -5"
+                animation="property: material.opacity; to: 0.4; dir: alternate; dur: 2000; loop: true">
+            </a-entity>
+        </a-scene>
+        
+        <!-- AR UI Overlay -->
+        <div class="ar-ui-overlay">
+            <!-- Status Bar -->
+            <div class="status-bar">
+                <div id="arStatus">🎯 AR Navigation Active</div>
+            </div>
+            
+            <!-- Navigation Instructions -->
+            <div class="nav-instructions">
+                <div class="destination" id="currentDestination">Snacks Section</div>
+                <div class="instruction" id="currentInstruction">Follow the yellow arrow to Aisle 5</div>
+                <div class="distance" id="currentDistance">📍 Estimated: 25 feet ahead</div>
+            </div>
+            
+            <!-- Exit Button -->
+            <button class="exit-ar-btn" onclick="exitAR()">✕</button>
+        </div>
+        
+        <!-- Loading Screen -->
+        <div class="loading" id="arLoading">
+            <div class="spinner"></div>
+            <div>Initializing AR Camera...</div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables for AR state management
+        let arActive = false;
+        let navigationScenarios = [];
+        let currentScenario = 0;
+        let scenarioTimer = null;
+        
+        // Define navigation scenarios for demo
+        function initNavigationScenarios() {
+            navigationScenarios = [
+                {
+                    destination: "Snacks Section",
+                    instruction: "Follow the yellow arrow to Aisle 5",
+                    distance: "📍 Estimated: 25 feet ahead",
+                    arrowPosition: "0 0 -3",
+                    arrowRotation: "0 0 0"
+                },
+                {
+                    destination: "Dairy Section", 
+                    instruction: "Turn right at the end of this aisle",
+                    distance: "📍 Estimated: 40 feet ahead",
+                    arrowPosition: "1 0 -3",
+                    arrowRotation: "0 -45 0"
+                },
+                {
+                    destination: "Pharmacy",
+                    instruction: "Continue straight past Electronics",
+                    distance: "📍 Estimated: 60 feet ahead", 
+                    arrowPosition: "0 0 -4",
+                    arrowRotation: "0 0 0"
+                },
+                {
+                    destination: "Checkout",
+                    instruction: "Head towards the front of the store",
+                    distance: "📍 Estimated: 15 feet ahead",
+                    arrowPosition: "-1 0 -2",
+                    arrowRotation: "0 45 0"
+                }
+            ];
+        }
+        
+        // Start AR functionality
+        function startAR() {
+            console.log('Starting AR navigation...');
+            
+            // Hide welcome screen
+            document.getElementById('welcomeScreen').style.display = 'none';
+            
+            // Show AR scene
+            document.getElementById('arScene').style.display = 'block';
+            
+            // Initialize navigation scenarios
+            initNavigationScenarios();
+            
+            // Set AR active flag
+            arActive = true;
+            
+            // Start the AR scene initialization
+            initializeARScene();
+        }
+        
+        // Initialize AR scene
+        function initializeARScene() {
+            console.log('Initializing AR scene...');
+            
+            // Show loading screen
+            document.getElementById('arLoading').style.display = 'block';
+            
+            // Wait for A-Frame to fully load
+            setTimeout(() => {
+                // Hide loading screen
+                document.getElementById('arLoading').style.display = 'none';
+                
+                // Start navigation scenario cycling
+                startNavigationDemo();
+                
+                console.log('AR scene initialized successfully');
+            }, 3000);
+        }
+        
+        // Start the navigation demo with cycling scenarios
+        function startNavigationDemo() {
+            // Update UI with first scenario
+            updateNavigationUI();
+            
+            // Start timer to cycle through scenarios every 8 seconds
+            scenarioTimer = setInterval(() => {
+                currentScenario = (currentScenario + 1) % navigationScenarios.length;
+                updateNavigationUI();
+                updateARElements();
+            }, 8000);
+            
+            console.log('Navigation demo started');
+        }
+        
+    // Update navigation UI elements
+function updateNavigationUI() {
+    const scenario = navigationScenarios[currentScenario];
+    
+    // Update text elements
+    document.getElementById('currentDestination').textContent = scenario.destination;
+    document.getElementById('currentInstruction').textContent = scenario.instruction;
+    document.getElementById('currentDistance').textContent = scenario.distance;
+    
+    console.log(`Updated to scenario: ${scenario.destination}`);
+}
+
+// Update AR 3D elements positions
+function updateARElements() {
+    const scenario = navigationScenarios[currentScenario];
+    
+    // Get A-Frame entities
+    const mainArrow = document.getElementById('mainArrow');
+    const destination = document.getElementById('destination');
+    
+    if (mainArrow && destination) {
+        // Update arrow position and rotation
+        mainArrow.setAttribute('position', scenario.arrowPosition);
+        mainArrow.setAttribute('rotation', scenario.arrowRotation);
+        
+        // Update destination text
+        destination.setAttribute('text', `value: ${scenario.destination.toUpperCase()}; color: white; align: center; width: 8`);
+        
+        console.log(`Updated AR elements for: ${scenario.destination}`);
+    }
+}
+
+        // Exit AR and return to welcome screen
+        function exitAR() {
+            console.log('Exiting AR navigation...');
+            
+            // Clear navigation timer
+            if (scenarioTimer) {
+                clearInterval(scenarioTimer);
+                scenarioTimer = null;
+            }
+            
+            // Reset scenario counter
+            currentScenario = 0;
+            
+            // Set AR inactive
+            arActive = false;
+            
+            // Hide AR scene
+            document.getElementById('arScene').style.display = 'none';
+            
+            // Show welcome screen
+            document.getElementById('welcomeScreen').style.display = 'flex';
+            
+            console.log('Returned to welcome screen');
+        }
+        
+        // Handle device orientation changes
+        window.addEventListener('orientationchange', function() {
+            if (arActive) {
+                console.log('Device orientation changed, adjusting AR elements...');
+                setTimeout(updateARElements, 500);
+            }
+        });
+        
+        // Handle page visibility changes
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden && arActive) {
+                console.log('Page hidden, pausing AR...');
+                // Pause timers when page is not visible
+                if (scenarioTimer) {
+                    clearInterval(scenarioTimer);
+                }
+            } else if (!document.hidden && arActive) {
+                console.log('Page visible, resuming AR...');
+                // Resume demo when page becomes visible
+                startNavigationDemo();
+            }
+        });
+        
+        // Log when A-Frame scene is ready
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('DOM loaded, AR navigation prototype ready');
+            
+            // Listen for A-Frame scene loaded event
+            const scene = document.querySelector('a-scene');
+            if (scene) {
+                scene.addEventListener('loaded', function() {
+                    console.log('A-Frame scene loaded successfully');
+                });
+            }
+        });
+    </script>
+</body>
+</html>
